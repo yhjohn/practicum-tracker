@@ -243,6 +243,8 @@ class IndividualCounsellingLogTest extends TestCase
         $this->assertStringContainsString('2/5', $xml);
         $this->assertStringContainsString('<w:b/>', $xml);
         $this->assertStringContainsString('Work stress', $xml);
+        $this->assertStringContainsString('<w:drawing><wp:inline', $xml);
+        $this->assertStringNotContainsString('<w:pict>', $xml);
     }
 
     public function test_pdf_template_shows_the_client_code(): void

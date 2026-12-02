@@ -79,7 +79,7 @@ class ViewIndividualCounsellingLog extends ViewRecord
         );
     }
 
-    protected static function downloadName(IndividualCounsellingLog $record, string $version): string
+    public static function downloadName(IndividualCounsellingLog $record, string $version): string
     {
         $suffix = $version === 'v1' ? '' : "-{$version}";
 
@@ -91,7 +91,7 @@ class ViewIndividualCounsellingLog extends ViewRecord
      * at a path keyed by version and record id so repeat exports reuse the
      * same file.
      */
-    protected static function generateDocx(IndividualCounsellingLog $record, string $version = 'v1'): ?string
+    public static function generateDocx(IndividualCounsellingLog $record, string $version = 'v1'): ?string
     {
         $isV2 = $version === 'v2';
         $templateName = $isV2 ? 'Individual Progress Notes.docx' : 'individual-counselling-log.docx';

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Clients\Pages;
 use App\Enums\ConsentStatus;
 use App\Enums\IntakeStatus;
 use App\Filament\Resources\Clients\ClientResource;
+use App\Filament\Resources\IndividualCounsellingLogs\Pages\ViewIndividualCounsellingLog;
 use App\Models\Client;
 use App\Models\Consent;
 use App\Models\Intake;
@@ -15,9 +16,11 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use ToneGabes\Filament\Icons\Enums\Phosphor;
+use ZipArchive;
 
 class ViewClient extends ViewRecord
 {
@@ -95,8 +98,49 @@ class ViewClient extends ViewRecord
                     fn () => print (Pdf::loadView('pdf.intake-v2', ['intake' => $record->intakeV2])->output()),
                     "intake-{$record->intakeV2->name}-{$record->intakeV2->id}.pdf",
                 )),
+            Action::make('downloadAllSessionReports')
+                ->label('Download all reports')
+                ->icon(Phosphor::FileZip)
+                ->visible(fn (Client $record): bool => $record->individualCounsellingLogs()->exists())
+                ->action(fn (Client $record) => static::downloadAllSessionReports($record)),
             EditAction::make(),
         ];
+    }
+
+    /**
+     * Zips the v2 DOCX report of every individual session for the client.
+     */
+    public static function downloadAllSessionReports(Client $client): mixed
+    {
+        $zipPath = Storage::disk('local')->path("exports/session-reports-{$client->id}.zip");
+        Storage::disk('local')->makeDirectory('exports');
+
+        $zip = new ZipArchive;
+        $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+        $logs = $client->individualCounsellingLogs()->orderBy('session_date')->orderBy('session_number')->get();
+
+        foreach ($logs as $log) {
+            $docxPath = ViewIndividualCounsellingLog::generateDocx($log, 'v2');
+
+            if (! $docxPath) {
+                continue;
+            }
+
+            $name = ViewIndividualCounsellingLog::downloadName($log, 'v2');
+            $name = $zip->locateName("{$name}.docx") === false ? $name : "{$name} ({$log->id})";
+            $zip->addFile($docxPath, "{$name}.docx");
+        }
+
+        if ($zip->numFiles === 0) {
+            $zip->close();
+
+            return null;
+        }
+
+        $zip->close();
+
+        return response()->download($zipPath, "session-reports-{$client->client_code}.zip");
     }
 
     private function pendingIntakeFor(Client $client): Intake
