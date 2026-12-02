@@ -255,6 +255,34 @@ class LogBookTest extends TestCase
         $this->assertSame("='W01'!G28", $book->getSheetByName('SUMMARY')->getCell('I7')->getValue());
     }
 
+    public function test_export_client_tracker_grows_for_more_clients_and_sessions_than_the_template(): void
+    {
+        Storage::fake('local');
+        $clients = Client::factory()->count(12)->sequence(fn ($sequence) => ['client_code' => sprintf('C%02d', $sequence->index + 1)])->create();
+
+        foreach ($clients as $index => $client) {
+            foreach (range(1, $index === 0 ? 6 : 1) as $session) {
+                IndividualCounsellingLog::create([
+                    'client_id' => $client->id, 'session_date' => now()->setDate(2026, 9, 20 + $index)->addWeeks($session - 1)->toDateString(),
+                ]);
+            }
+        }
+
+        Excel::store(new LogBookExport, 'log.xlsx', 'local');
+
+        $tracker = IOFactory::load(Storage::disk('local')->path('log.xlsx'))->getSheetByName('CLIENT TRACKER');
+
+        $this->assertSame('C01', $tracker->getCell('B5')->getValue());
+        $this->assertSame('C12', $tracker->getCell('B16')->getValue());
+        $this->assertSame(12, $tracker->getCell('A16')->getValue());
+        $this->assertSame("Session 6\nDate", $tracker->getCell('J4')->getValue());
+        $this->assertNotNull($tracker->getCell('J5')->getValue());
+        $this->assertSame('=COUNTA(E5:J5)', $tracker->getCell('K5')->getValue());
+        $this->assertEquals(6, $tracker->getCell('K5')->getCalculatedValue());
+        $this->assertEquals(1, $tracker->getCell('K16')->getCalculatedValue());
+        $this->assertStringStartsWith('* Minimum 3 sessions', $tracker->getCell('A18')->getValue());
+    }
+
     public function test_progress_summary_totals_hours_by_component_against_their_targets(): void
     {
         $client = Client::factory()->create();

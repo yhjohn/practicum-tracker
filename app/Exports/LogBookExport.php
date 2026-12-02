@@ -11,6 +11,7 @@ use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithExportTemplate;
 use Maatwebsite\Excel\Events\BeforeWriting;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -130,8 +131,9 @@ class LogBookExport implements Export, WithEvents, WithExportTemplate
     }
 
     /**
-     * One row per client with individual sessions, first sessions first.
-     * ponytail: the template has 10 client rows x 4 session columns; extras are left out.
+     * One row per client with individual sessions, first sessions first. The
+     * template has 10 client rows x 4 session columns; extra rows and session
+     * columns are inserted inside those blocks so styling carries over.
      */
     private function fillClientTracker(Worksheet $sheet): void
     {
@@ -140,25 +142,53 @@ class LogBookExport implements Export, WithEvents, WithExportTemplate
             ->orderBy('session_date')
             ->get()
             ->groupBy('client_id')
-            ->take(self::TRACKER_CLIENT_SLOTS);
+            ->values();
 
-        $clients = Client::with(['intake', 'intakeV2'])->findMany($sessionsByClient->keys())->keyBy('id');
+        $clients = Client::with(['intake', 'intakeV2'])->findMany($sessionsByClient->map->first()->pluck('client_id'))->keyBy('id');
 
-        for ($slot = 0; $slot < self::TRACKER_CLIENT_SLOTS; $slot++) {
+        $clientSlots = max($sessionsByClient->count(), self::TRACKER_CLIENT_SLOTS);
+        $sessionSlots = max($sessionsByClient->max->count() ?? 0, self::TRACKER_SESSION_SLOTS);
+        $lastTemplateRow = self::TRACKER_FIRST_ROW + self::TRACKER_CLIENT_SLOTS - 1;
+        $firstSessionColumn = Coordinate::columnIndexFromString('E');
+        $lastSessionColumn = Coordinate::stringFromColumnIndex($firstSessionColumn + $sessionSlots - 1);
+
+        if ($clientSlots > self::TRACKER_CLIENT_SLOTS) {
+            $sheet->insertNewRowBefore($lastTemplateRow, $clientSlots - self::TRACKER_CLIENT_SLOTS);
+        }
+
+        if ($sessionSlots > self::TRACKER_SESSION_SLOTS) {
+            $sheet->insertNewColumnBefore('I', $sessionSlots - self::TRACKER_SESSION_SLOTS);
+            $width = $sheet->getColumnDimension('H')->getWidth();
+
+            foreach (range(self::TRACKER_SESSION_SLOTS, $sessionSlots - 1) as $sessionSlot) {
+                $column = Coordinate::stringFromColumnIndex($firstSessionColumn + $sessionSlot);
+                $sheet->setCellValue("{$column}4", 'Session '.($sessionSlot + 1)."\nDate");
+                $sheet->getColumnDimension($column)->setWidth($width);
+            }
+        }
+
+        $totalColumn = Coordinate::stringFromColumnIndex($firstSessionColumn + $sessionSlots);
+
+        for ($slot = 0; $slot < $clientSlots; $slot++) {
             $row = self::TRACKER_FIRST_ROW + $slot;
-            $sessions = $sessionsByClient->values()->get($slot);
+            $sessions = $sessionsByClient->get($slot);
             $client = $sessions ? $clients->get($sessions->first()->client_id) : null;
 
+            $sheet->setCellValue("A{$row}", $slot + 1);
             $sheet->setCellValue("B{$row}", $client?->client_code);
             $sheet->setCellValue("C{$row}", $client?->age);
             $sheet->setCellValue("D{$row}", $client?->gender);
 
-            foreach (range(0, self::TRACKER_SESSION_SLOTS - 1) as $sessionSlot) {
+            for ($sessionSlot = 0; $sessionSlot < $sessionSlots; $sessionSlot++) {
+                $sessionDate = $sessions?->get($sessionSlot)?->session_date;
+
                 $sheet->setCellValue(
-                    chr(ord('E') + $sessionSlot).$row,
-                    $sessions?->get($sessionSlot)?->session_date ? Date::PHPToExcel($sessions->get($sessionSlot)->session_date) : null,
+                    Coordinate::stringFromColumnIndex($firstSessionColumn + $sessionSlot).$row,
+                    $sessionDate ? Date::PHPToExcel($sessionDate) : null,
                 );
             }
+
+            $sheet->setCellValue("{$totalColumn}{$row}", "=COUNTA(E{$row}:{$lastSessionColumn}{$row})");
         }
     }
 
