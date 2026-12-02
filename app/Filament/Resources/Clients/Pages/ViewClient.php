@@ -99,7 +99,7 @@ class ViewClient extends ViewRecord
                     "intake-{$record->intakeV2->name}-{$record->intakeV2->id}.pdf",
                 )),
             Action::make('downloadAllSessionReports')
-                ->label('Download all session reports')
+                ->label('Download all reports')
                 ->icon(Phosphor::FileZip)
                 ->visible(fn (Client $record): bool => $record->individualCounsellingLogs()->exists())
                 ->action(fn (Client $record) => static::downloadAllSessionReports($record)),

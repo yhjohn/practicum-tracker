@@ -61,7 +61,7 @@ class ClientsTable
                     ->icon(Phosphor::Path)
                     ->url(fn (Client $record): string => ClientResource::getUrl('progress-journeys', ['record' => $record])),
                 Action::make('downloadAllSessionReports')
-                    ->label('Download all session reports')
+                    ->label('Download all reports')
                     ->icon(Phosphor::FileZip)
                     ->visible(fn (Client $record): bool => $record->individual_counselling_logs_count > 0)
                     ->action(fn (Client $record) => ViewClient::downloadAllSessionReports($record)),
