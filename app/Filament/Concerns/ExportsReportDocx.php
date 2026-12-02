@@ -29,7 +29,42 @@ trait ExportsReportDocx
 
         $processor->saveAs($path);
 
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $zip->addFromString('word/document.xml', static::vmlImagesToDrawings($zip->getFromName('word/document.xml')));
+        $zip->close();
+
         return $path;
+    }
+
+    /**
+     * PhpWord's setImageValue() writes images as legacy VML (<w:pict>), which
+     * Google Docs drops on import; rewrite them as DrawingML inline pictures.
+     */
+    public static function vmlImagesToDrawings(string $xml): string
+    {
+        $pictureId = 9000;
+
+        return preg_replace_callback(
+            '~<w:pict><v:shape [^>]*style="width:([\d.]+)px;height:([\d.]+)px"[^>]*><v:imagedata r:id="(rId\d+)"[^>]*/></v:shape></w:pict>~',
+            function (array $match) use (&$pictureId): string {
+                [, $width, $height, $relationId] = $match;
+                $cx = (int) round((float) $width * 9525);
+                $cy = (int) round((float) $height * 9525);
+                $id = ++$pictureId;
+
+                return '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+                    ."<wp:extent cx=\"{$cx}\" cy=\"{$cy}\"/><wp:docPr id=\"{$id}\" name=\"Picture {$id}\"/>"
+                    .'<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                    .'<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    .'<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    ."<pic:nvPicPr><pic:cNvPr id=\"{$id}\" name=\"Picture {$id}\"/><pic:cNvPicPr/></pic:nvPicPr>"
+                    ."<pic:blipFill><a:blip r:embed=\"{$relationId}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+                    ."<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{$cx}\" cy=\"{$cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
+                    .'</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>';
+            },
+            $xml,
+        );
     }
 
     /**
