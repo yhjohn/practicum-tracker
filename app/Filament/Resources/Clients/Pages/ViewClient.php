@@ -102,7 +102,7 @@ class ViewClient extends ViewRecord
                 ->label('Download all session reports')
                 ->icon(Phosphor::FileZip)
                 ->visible(fn (Client $record): bool => $record->individualCounsellingLogs()->exists())
-                ->action(fn (Client $record) => $this->downloadAllSessionReports($record)),
+                ->action(fn (Client $record) => static::downloadAllSessionReports($record)),
             EditAction::make(),
         ];
     }
@@ -110,7 +110,7 @@ class ViewClient extends ViewRecord
     /**
      * Zips the v2 DOCX report of every individual session for the client.
      */
-    private function downloadAllSessionReports(Client $client): mixed
+    public static function downloadAllSessionReports(Client $client): mixed
     {
         $zipPath = Storage::disk('local')->path("exports/session-reports-{$client->id}.zip");
         Storage::disk('local')->makeDirectory('exports');

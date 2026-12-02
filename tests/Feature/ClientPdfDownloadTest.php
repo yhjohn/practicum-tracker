@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Clients\Pages\ListClients;
 use App\Filament\Resources\Clients\Pages\ViewClient;
 use App\Models\Client;
 use App\Models\Consent;
@@ -10,6 +11,7 @@ use App\Models\Intake;
 use App\Models\IntakeV2;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -171,5 +173,20 @@ class ClientPdfDownloadTest extends TestCase
         $this->assertSame(3, $zip->numFiles);
         $this->assertNotFalse($zip->locateName('individual-counselling-report-v2-J01 SESSION 1.docx'));
         $this->assertNotFalse($zip->locateName('individual-counselling-report-v2-J01 SESSION 2.docx'));
+    }
+
+    public function test_clients_table_downloads_all_session_reports_for_clients_with_logs(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $withLogs = Client::factory()->create(['client_code' => 'J01']);
+        $withoutLogs = Client::factory()->create();
+        IndividualCounsellingLog::create(['client_id' => $withLogs->id, 'session_date' => '2026-09-17', 'session_number' => 1]);
+
+        Livewire::test(ListClients::class)
+            ->assertActionHidden(TestAction::make('downloadAllSessionReports')->table($withoutLogs))
+            ->assertActionVisible(TestAction::make('downloadAllSessionReports')->table($withLogs))
+            ->callAction(TestAction::make('downloadAllSessionReports')->table($withLogs))
+            ->assertHasNoActionErrors()
+            ->assertFileDownloaded('session-reports-J01.zip');
     }
 }

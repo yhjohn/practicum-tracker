@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Clients\Tables;
 
 use App\Filament\Resources\Clients\ClientResource;
+use App\Filament\Resources\Clients\Pages\ViewClient;
 use App\Models\Client;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -12,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use ToneGabes\Filament\Icons\Enums\Phosphor;
 
 class ClientsTable
@@ -19,6 +21,7 @@ class ClientsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('individualCounsellingLogs'))
             ->columns([
                 TextColumn::make('client_code')
                     ->label('Code')
@@ -57,6 +60,11 @@ class ClientsTable
                     ->label('Progress journey')
                     ->icon(Phosphor::Path)
                     ->url(fn (Client $record): string => ClientResource::getUrl('progress-journeys', ['record' => $record])),
+                Action::make('downloadAllSessionReports')
+                    ->label('Download all session reports')
+                    ->icon(Phosphor::FileZip)
+                    ->visible(fn (Client $record): bool => $record->individual_counselling_logs_count > 0)
+                    ->action(fn (Client $record) => ViewClient::downloadAllSessionReports($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
