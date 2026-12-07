@@ -203,8 +203,8 @@ class LogBookExport implements Export, WithEvents, WithExportTemplate
     {
         $from = LogBookEntry::weekStart($week);
 
-        $sheet->setCellValue('F2', Date::PHPToExcel($from));
-        $sheet->setCellValue('I2', Date::PHPToExcel($from->copy()->addDays(6)));
+        $sheet->setCellValue('G2', Date::PHPToExcel($from));
+        $sheet->setCellValue('J2', Date::PHPToExcel($from->copy()->addDays(6)));
 
         $rows = $entries->values();
         $extraRows = max($rows->count() - (self::LAST_ENTRY_ROW - self::FIRST_ENTRY_ROW + 1), 0);
@@ -219,12 +219,13 @@ class LogBookExport implements Export, WithEvents, WithExportTemplate
             $sheet->setCellValue("A{$row}", $row - self::FIRST_ENTRY_ROW + 1);
             $sheet->setCellValue("B{$row}", $entry ? Date::PHPToExcel($entry->session_date) : null);
             $sheet->setCellValue("C{$row}", $entry?->timeRange());
-            $sheet->setCellValue("D{$row}", $entry?->description);
-            $sheet->setCellValue("E{$row}", $entry?->activity->getLabel());
-            $sheet->setCellValue("F{$row}", $entry?->client_code);
-            $sheet->setCellValue("G{$row}", $entry?->number_of_clients);
-            $sheet->setCellValue("H{$row}", $entry ? (float) $entry->duration_hours : null);
-            $sheet->setCellValue("I{$row}", $entry?->notes);
+            $sheet->setCellValue("D{$row}", $entry?->location);
+            $sheet->setCellValue("E{$row}", $entry?->description);
+            $sheet->setCellValue("F{$row}", $entry?->activity->getLabel());
+            $sheet->setCellValue("G{$row}", $entry?->client_code);
+            $sheet->setCellValue("H{$row}", $entry?->number_of_clients);
+            $sheet->setCellValue("I{$row}", $entry ? (float) $entry->duration_hours : null);
+            $sheet->setCellValue("J{$row}", $entry?->notes);
         }
 
         return $extraRows;
