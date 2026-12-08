@@ -81,6 +81,7 @@ class LogBookEntryResource extends Resource
                 TimePicker::make('start_time')
                     ->seconds(false)
                     ->label('Start time'),
+                TextInput::make('location'),
                 TextInput::make('description')
                     ->required()
                     ->columnSpanFull(),
@@ -106,6 +107,9 @@ class LogBookEntryResource extends Resource
                     ->label('Time')
                     ->state(fn (LogBookEntry $record): ?string => $record->timeRange())
                     ->placeholder('-'),
+                TextColumn::make('location')
+                    ->placeholder('-')
+                    ->toggleable(),
                 TextColumn::make('description')
                     ->searchable()
                     ->wrap(),

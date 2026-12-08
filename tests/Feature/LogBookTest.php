@@ -33,19 +33,24 @@ class LogBookTest extends TestCase
             'start_time' => '09:00',
             'duration_hours' => 1.5,
             'session_number' => 2,
+            'place' => 'Open University Malaysia',
         ]);
 
         $entry = LogBookEntry::where('activity', LogBookActivity::IndividualCounselling)->sole();
+
+        $this->assertSame('Open University Malaysia', $entry->location);
+        $this->assertNull(LogBookEntry::where('activity', LogBookActivity::ManagementAndAdministration)->sole()->location);
 
         $this->assertSame(2, $entry->week);
         $this->assertSame('J01', $entry->client_code);
         $this->assertSame('09:00 – 10:30', $entry->timeRange());
         $this->assertFalse($entry->isManual());
 
-        $log->update(['duration_hours' => 2, 'session_date' => '2026-09-13']);
+        $log->update(['duration_hours' => 2, 'session_date' => '2026-09-13', 'place' => 'Client home']);
 
         $this->assertCount(2, LogBookEntry::all());
         $this->assertSame(1, $entry->refresh()->week);
+        $this->assertSame('Client home', $entry->location);
         $this->assertEquals(2, $entry->duration_hours);
 
         $log->delete();
@@ -198,7 +203,7 @@ class LogBookTest extends TestCase
         config(['practicum.student.name' => 'Student Name']);
         $client = Client::factory()->create(['name' => 'Jane', 'client_code' => 'J01']);
         IndividualCounsellingLog::create([
-            'client_id' => $client->id, 'session_date' => '2026-09-21', 'start_time' => '09:00', 'duration_hours' => 1.5,
+            'client_id' => $client->id, 'session_date' => '2026-09-21', 'start_time' => '09:00', 'duration_hours' => 1.5, 'place' => 'Open University Malaysia',
         ]);
         LogBookEntry::factory()->create([
             'session_date' => '2026-09-15', 'activity' => LogBookActivity::Supervision, 'duration_hours' => 2, 'description' => 'Peer supervision',
@@ -212,16 +217,22 @@ class LogBookTest extends TestCase
         $this->assertSame('J01', $book->getSheetByName('CLIENT TRACKER')->getCell('B5')->getValue());
 
         $week1 = $book->getSheetByName('W01');
-        $this->assertSame('Peer supervision', $week1->getCell('D5')->getValue());
-        $this->assertSame('Supervision', $week1->getCell('E5')->getValue());
-        $this->assertEquals(2, $week1->getCell('H5')->getValue());
-        $this->assertNull($week1->getCell('D6')->getValue());
+        $this->assertSame('Location', $week1->getCell('D4')->getValue());
+        $this->assertSame('Peer supervision', $week1->getCell('E5')->getValue());
+        $this->assertSame('Supervision', $week1->getCell('F5')->getValue());
+        $this->assertEquals(2, $week1->getCell('I5')->getValue());
+        $this->assertNull($week1->getCell('E6')->getValue());
+        $this->assertNull($week1->getCell('A35')->getValue());
+        $this->assertSame([], array_filter(array_keys($week1->getMergeCells()), fn (string $range): bool => (int) preg_replace('/^[A-Z]+(\d+).*/', '$1', $range) > 33));
 
         $week2 = $book->getSheetByName('W02');
-        $this->assertSame('Individual counselling', $week2->getCell('D5')->getValue());
+        $this->assertSame('Individual counselling', $week2->getCell('E5')->getValue());
         $this->assertSame('09:00 – 10:30', $week2->getCell('C5')->getValue());
-        $this->assertSame('J01', $week2->getCell('F5')->getValue());
-        $this->assertStringStartsWith('=SUMIF', $week2->getCell('G23')->getValue());
+        $this->assertSame('Open University Malaysia', $week2->getCell('D5')->getValue());
+        $this->assertSame('J01', $week2->getCell('G5')->getValue());
+        $this->assertNull($week2->getCell('D6')->getValue());
+        $this->assertStringStartsWith('=SUMIF', $week2->getCell('H23')->getValue());
+        $this->assertSame("='W02'!H23", $book->getSheetByName('SUMMARY')->getCell('D8')->getValue());
         $this->assertStringContainsString('W02', $book->getSheetByName('SUMMARY')->getCell('D8')->getValue());
     }
 
@@ -246,13 +257,13 @@ class LogBookTest extends TestCase
 
         $this->assertSame([], (new LogBookExport)->warnings());
         $this->assertSame(20, $week2->getCell('A24')->getValue());
-        $this->assertSame('Supervision', $week2->getCell('E24')->getValue());
-        $this->assertNull($week2->getCell('E25')->getValue());
-        $this->assertSame('=SUMIF($E$5:$E$24,"Supervision",$H$5:$H$24)', $week2->getCell('G33')->getValue());
-        $this->assertEquals(20, $week2->getCell('G33')->getCalculatedValue());
-        $this->assertSame("='W02'!G33", $book->getSheetByName('SUMMARY')->getCell('I8')->getValue());
-        $this->assertSame('E5:E24', array_key_first($week2->getDataValidationCollection()));
-        $this->assertSame("='W01'!G28", $book->getSheetByName('SUMMARY')->getCell('I7')->getValue());
+        $this->assertSame('Supervision', $week2->getCell('F24')->getValue());
+        $this->assertNull($week2->getCell('F25')->getValue());
+        $this->assertSame('=SUMIF($F$5:$F$24,"Supervision",$I$5:$I$24)', $week2->getCell('H33')->getValue());
+        $this->assertEquals(20, $week2->getCell('H33')->getCalculatedValue());
+        $this->assertSame("='W02'!H33", $book->getSheetByName('SUMMARY')->getCell('I8')->getValue());
+        $this->assertSame('F5:F24', array_key_first($week2->getDataValidationCollection()));
+        $this->assertSame("='W01'!H28", $book->getSheetByName('SUMMARY')->getCell('I7')->getValue());
     }
 
     public function test_export_client_tracker_grows_for_more_clients_and_sessions_than_the_template(): void

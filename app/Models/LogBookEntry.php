@@ -85,6 +85,7 @@ class LogBookEntry extends Model
         ];
 
         $log->logBookEntries()->updateOrCreate(['activity' => $details['activity']], $details + $timing + [
+            'location' => $log->place,
             'duration_hours' => $log->duration_hours ?? 0,
         ]);
 
