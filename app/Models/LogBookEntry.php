@@ -17,6 +17,11 @@ class LogBookEntry extends Model
 
     use HasPracticumWeek;
 
+    /**
+     * Where case reports are written, so the location of every administration entry mirrored from a log.
+     */
+    public const REPORT_WRITING_LOCATION = 'Home, PJ';
+
     protected $guarded = [];
 
     protected $casts = [
@@ -99,6 +104,7 @@ class LogBookEntry extends Model
             'description' => 'Administration – Case Report Writing '.($log instanceof IndividualCounsellingLog ? 'Individual' : 'Group').' Counselling'
                 .($log->session_number ? " – Session {$log->session_number}" : ''),
             'client_code' => $details['client_code'],
+            'location' => self::REPORT_WRITING_LOCATION,
             'number_of_clients' => 0,
             'duration_hours' => 1,
         ]);

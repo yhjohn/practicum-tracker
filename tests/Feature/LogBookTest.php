@@ -39,7 +39,7 @@ class LogBookTest extends TestCase
         $entry = LogBookEntry::where('activity', LogBookActivity::IndividualCounselling)->sole();
 
         $this->assertSame('Open University Malaysia', $entry->location);
-        $this->assertNull(LogBookEntry::where('activity', LogBookActivity::ManagementAndAdministration)->sole()->location);
+        $this->assertSame('Home, PJ', LogBookEntry::where('activity', LogBookActivity::ManagementAndAdministration)->sole()->location);
 
         $this->assertSame(2, $entry->week);
         $this->assertSame('J01', $entry->client_code);
@@ -230,7 +230,7 @@ class LogBookTest extends TestCase
         $this->assertSame('09:00 – 10:30', $week2->getCell('C5')->getValue());
         $this->assertSame('Open University Malaysia', $week2->getCell('D5')->getValue());
         $this->assertSame('J01', $week2->getCell('G5')->getValue());
-        $this->assertNull($week2->getCell('D6')->getValue());
+        $this->assertSame('Home, PJ', $week2->getCell('D6')->getValue());
         $this->assertStringStartsWith('=SUMIF', $week2->getCell('H23')->getValue());
         $this->assertSame("='W02'!H23", $book->getSheetByName('SUMMARY')->getCell('D8')->getValue());
         $this->assertStringContainsString('W02', $book->getSheetByName('SUMMARY')->getCell('D8')->getValue());
